@@ -1,5 +1,6 @@
 require_relative 'lib/canvas'
 require_relative 'lib/score'
+require_relative 'lib/timed_lyrics'
 require_relative 'lib/stage'
 require_relative 'lib/editor'
 require 'fileutils'
@@ -15,6 +16,8 @@ parser=OptionParser.new do |p|
   p.banner='Usage: ruby main.rb [--still SEC] [--out PATH] [--jobs N]'
   p.on('--out PATH') { |v| o[:out]=v }
   p.on('--still SEC',Float) { |v| o[:still]=v; o[:out]=File.join(ROOT,'output','still.png') if o[:out].end_with?('christmas-without-you-ruby.mp4') }
+  p.on('--lyrics PATH', 'Local UTF-8 LRC or SRT on the recording clock') { |v| o[:lyrics]=v }
+  p.on('--song-start SEC', Float, 'Recording timestamp of the first frame') { |v| o[:song_start]=v }
   p.on('--font NAME') { |v| o[:font]=v }
   p.on('--list-fonts') { puts Dir.children(FONT_DIR).grep(/\.(ttf|otf|ttc)\z/i).sort; exit }
   p.on('--jobs N',Integer) { |v| o[:jobs]=v.clamp(1,12) }
@@ -22,6 +25,18 @@ parser=OptionParser.new do |p|
   p.on('--help') { puts p; exit }
 end
 parser.parse!
+if o[:lyrics] || o.key?(:song_start)
+  abort 'Use --lyrics PATH and --song-start SEC together (seconds on the recording clock)' unless
+    o[:lyrics] && o[:song_start]&.finite? && o[:song_start] >= 0
+  begin
+    o[:timed] = TimedLyrics.load(o[:lyrics])
+    first = o[:song_start] * 1000
+    abort 'No caption overlaps this video window; check --song-start and the chosen recording' unless
+      o[:timed].intersects?(first, first + Score::LENGTH * 1000)
+  rescue ArgumentError, SystemCallError => e
+    abort "Caption input: #{e.message}"
+  end
+end
 font=File.join(FONT_DIR,o[:font])
 abort 'Choose a real TTF, OTF, or TTC directly within fonts/' unless o[:font]==File.basename(o[:font]) &&
   /\.(ttf|otf|ttc)\z/i.match?(font) && File.file?(font) && File.dirname(File.realpath(font))==File.realpath(FONT_DIR)
@@ -29,9 +44,9 @@ mono=ENV.fetch('CODE_TREE_MONO','/usr/share/fonts/truetype/dejavu/DejaVuSansMono
 abort "Monospace font missing; set CODE_TREE_MONO: #{mono}" unless File.file?(mono)
 FileUtils.mkdir_p(File.dirname(File.expand_path(o[:out])))
 
-def prepare(mono,font)
+def prepare(mono,font,timed,song_start)
   c=Canvas.new(mono,font)
-  stage=Stage.new(c)
+  stage=Stage.new(c, timed: timed, song_start: song_start)
   [c,stage,Editor.new(c,stage)]
 end
 
@@ -43,7 +58,7 @@ end
 
 if o[:still]
   abort 'Still position must be within the 42-second clip' unless (0...Score::LENGTH).cover?(o[:still])
-  c,stage,editor=prepare(mono,font)
+  c,stage,editor=prepare(mono,font,o[:timed],o[:song_start])
   frame(c,stage,editor,o[:still])
   c.png(o[:out])
   c.close
@@ -57,7 +72,7 @@ groups=(0...count).each_slice((count.to_f/o[:jobs]).ceil).to_a
 Dir.mktmpdir('code-tree-chunks') do |tmp|
   pids=groups.each_with_index.map do |indices,i|
     fork do
-      c,stage,editor=prepare(mono,font)
+      c,stage,editor=prepare(mono,font,o[:timed],o[:song_start])
       cmd=[ffmpeg,'-v','error','-nostdin','-f','rawvideo','-pixel_format','bgr0',
         '-video_size','1080x1920','-framerate','30','-i','-','-an',
         '-c:v','libx264','-threads','1','-preset','veryfast','-crf','18',

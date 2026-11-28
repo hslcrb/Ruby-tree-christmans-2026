@@ -55,7 +55,6 @@ class Canvas
     @index = (' '..'~').to_h { |ch| [ch, Native.FT_Get_Char_Index(@fonts[:mono][0], ch.ord)] }
     raise 'The mono font must cover printable ASCII' if @index.value?(0)
     @texts = {}
-    @lettering = {}
   end
 
   def pointer_out
@@ -94,16 +93,21 @@ class Canvas
     Native.cairo_set_font_size(@ctx, size)
   end
 
+  def advance(str, size, family = :title)
+    @texts[[str, size, family]] ||= begin
+      face(family, size)
+      out = Fiddle::Pointer.malloc(48)
+      Native.cairo_text_extents(@ctx, str, out)
+      out[0, 48].unpack('d6')[4]
+    end
+  end
+
   def text(str, x, y, size, hex, family: :mono, align: :left, alpha: 1.0, italic: false)
     return if alpha <= 0.01
     raise "Missing glyph in #{str.inspect}" unless str.codepoints.all? { |cp| Native.FT_Get_Char_Index(@fonts[family][0], cp).positive? }
     face(family, size)
     if align != :left
-      w = @texts[[str, size, family]] ||= begin
-        out = Fiddle::Pointer.malloc(48)
-        Native.cairo_text_extents(@ctx, str, out)
-        out[0, 48].unpack('d6')[4]
-      end
+      w = advance(str, size, family)
       x -= align == :center ? w / 2 : w
     end
     ink(hex, alpha)
@@ -116,48 +120,6 @@ class Canvas
     Native.cairo_move_to(@ctx, 0.0, 0.0)
     Native.cairo_show_text(@ctx, str)
     Native.cairo_restore(@ctx)
-  end
-
-  def lettering(str, cx, baseline, size, color, alpha)
-    samples = @lettering[[str,size]] ||= stencil(str,size)
-    groups = {}
-    samples.each do |dx,dy,coverage|
-      ch = coverage > 0.58 ? '#' : coverage > 0.31 ? '+' : ':'
-      stamp(groups,ch,cx+dx,baseline+dy,7,color,
-        (0.40+coverage*0.60)*alpha)
-    end
-    glyphs(groups)
-  end
-
-  def stencil(str,size)
-    width,height=960,72
-    surface=Native.cairo_image_surface_create(1,width,height)
-    current=@ctx
-    @ctx=Native.cairo_create(surface)
-    fill(0x000000)
-    text(str,width/2,56,size,0xffffff,family: :title,
-      align: :center,italic: true)
-    Native.cairo_surface_flush(surface)
-    pixels=Native.cairo_image_surface_get_data(surface)[0,width*height*4]
-    0.step(height-4,4).flat_map do |y|
-      0.step(width-4,4).filter_map do |x|
-        sum=0
-        peak=0
-        4.times do |dy|
-          4.times do |dx|
-            val=pixels.getbyte(((y+dy)*width+x+dx)*4)
-            sum+=val
-            peak=[peak,val].max
-          end
-        end
-        coverage=(sum/16.0*0.72+peak*0.28)/255.0
-        [x-width/2,y-52,coverage] if coverage>0.13
-      end
-    end
-  ensure
-    Native.cairo_destroy(@ctx)
-    Native.cairo_surface_destroy(surface)
-    @ctx=current
   end
 
   def stamp(groups, ch, x, y, size, rgb, alpha = 1.0)

@@ -3,3 +3,7 @@ fonts/*.ttf
 fonts/*.otf
 fonts/*.ttc
 output/
+
+# User-supplied media and caption data stay local.
+*.lrc
+*.srt

@@ -26,3 +26,12 @@ This edit uses the last chorus and tag rather than the first hook: the repeat gi
 - **Warm-up.** A single still exposed that a very low caption opacity made cue transitions too dim; the caption now keeps a visible minimum and uses character cells rather than solid lettering. A 36-frame parallel smoke encode checked the RGB byte order, joining order, and frame count before the full export.
 
 Reference: [Code Tree Video Production Prompt](https://github.com/hslcrb/must-have-love-ascii/blob/main/docs/CODE-TREE-PROMPT.md).
+
+
+## 2차 · 진행선 제거와 사용자 타임코드 지원
+
+이전 릴리즈의 02:02는 편집 기준점이었다. 원곡 보컬을 음절 또는 가사 줄 단위로 검증한 시각이 아니므로 이번 업데이트에서는 노래 시계를 화면에서 빼고, 커지는 자막을 중심으로 단순화했다. 기존 ASCII 트리와 무채색 Ruby 코드 편집기는 유지했다. 자막은 타임라인 진행선과 독립적이며, 한두 줄을 실제 폭에 맞춰 가운데 크게 표시한다.
+
+로컬 LRC·SRT parser는 녹음 시각을 밀리초로 보존하고 30fps 프레임 샘플에 매핑한다. SRT 공백·명시 종료, LRC 공백용 타임스탬프, 중복/중첩 입력을 각각 테스트했다. 테스트 문구는 원곡 가사가 아니다. 이 업데이트는 원곡 가사나 녹음을 새로 담았다는 뜻이 아니며, 2020년 공식 녹음에 맞는 사용자 타임코드가 있을 때만 그 데이터로 최종 렌더할 수 있다.
+
+검증: 1080×1920 H.264 무음 테스트 영상 90프레임을 모두 디코딩했다. 합성 SRT를 넣은 구간이 프레임 6–29와 33–83에 정확히 나타나고, 나머지 프레임에는 자막이 없는 것을 디코딩한 픽셀로 검사했다. 미리보기 스틸은 별도의 테스트 문구이며 노래의 가사가 아니다.

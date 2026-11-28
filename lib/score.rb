@@ -1,8 +1,7 @@
 module Score
-  START = 122.0
   LENGTH = 42.0
   FPS = 30
-  # Editorial windows. Reference landmarks are approximate, not lyric timestamps.
+  # These editorial windows drive the artwork and editor, never captions.
   CUES = [
     [0.0,  4.0, :winter_sky,    '01 / WAITING',  'A WINDOW LEFT LIT'],
     [4.0,  9.0, :ruby_tree,     '02 / EMBER',    'THE FIRST EMBER'],
@@ -13,10 +12,5 @@ module Score
   ].map(&:freeze).freeze
   def self.at(t)
     CUES.find { |a,b,*| a <= t && t < b } || CUES.last
-  end
-
-  def self.clock(t)
-    value = ((t + START) * 10 + 0.0001).floor
-    format('%02d:%02d.%d', value / 600, value / 10 % 60, value % 10)
   end
 end

@@ -7,8 +7,11 @@ class Stage
   CLARET = 0x6c284e
   IVORY = 0xffe5d5
 
-  def initialize(canvas, seed: 1610)
+  def initialize(canvas, seed: 1610, timed: nil, song_start: nil)
     @canvas = canvas
+    @timed = timed
+    @song_start = song_start
+    @caption_layouts = {}
     random = Random.new(seed)
     @sky = Array.new(210) { [random.rand(75.0..1001), random.rand(326.0..974), random.rand, random.rand] }
     @snow = Array.new(92) { [random.rand, random.rand, random.rand, random.rand] }
@@ -202,14 +205,13 @@ class Stage
   end
 
   def typeset(t)
-    a,b,_,label,caption = Score.at(t)
+    _,_,_,label,caption = Score.at(t)
     c=@canvas
     c.rect(64,76,952,1,0x603643)
     c.rect(64,1008,952,1,0x603643)
-    c.rect(64,1134,952,1,0x603643)
     c.rect(64,75,70,2,0xe15968)
-    c.rect(1014,76,1,1058,0x301e27)
-    c.rect(63,76,1,1058,0x301e27)
+    c.rect(1014,76,1,932,0x301e27)
+    c.rect(63,76,1,932,0x301e27)
     c.text('FESTIVE STUDIES  /  01',80,54,15,0xe17783)
     c.text('RUBY EDITION',1000,54,15,0xe17783,align: :right)
     c.text('AVA MAX  /  2020 SINGLE',540,119,16,0xf4adab,align: :center)
@@ -217,19 +219,40 @@ class Stage
     c.text('Without You',540,310,80,0xffb0ab,align: :center,family: :title,italic: true)
     c.text('RUBY + GLYPHS',85,358,13,0xb16d7d)
     c.text('ASCII / 3D',997,358,13,0xb16d7d,align: :right)
-    c.text(label,90,1042,14,0xe5838b)
-    c.text('SONG ' + Score.clock(t),991,1042,14,0xd68992,align: :right)
-    fade = [ease((t-a)/0.42),ease((b-t)/0.28)].min
-    c.lettering(caption,540,1105,47,IVORY,0.48+0.52*fade)
-    c.text('AN ASCII WINTER STUDY',90,1178,14,0xd18996)
-    c.text('SILENT PICTURE  /  9:16',991,1178,14,0xd18996,align: :right)
-    x=83.0
-    Score::CUES.each_with_index do |(from,to,*),i|
-      width=(to-from)/Score::LENGTH*904.0
-      c.rect(x,1149,width-7,2,t>=from ? 0x803645 : 0x3b2430)
-      gain=((t-from)/(to-from)).clamp(0,1)
-      c.rect(x,1149,(width-7)*gain,2,0xf67680) if gain>0
-      x+=width
+    c.text(label,90,1039,14,0xe5838b) unless @timed
+    caption = @timed.at((@song_start + t) * 1000 + 0.0000001) if @timed
+    draw_caption(caption) if caption
+  end
+
+  # At most two large, centered lines. Preserve an explicit SRT line break,
+  # otherwise split on a word boundary only when it enables a larger size.
+  def caption_layout(caption)
+    explicit = caption.split("\n")
+    words = caption.split
+    choices = [explicit]
+    if explicit.length == 1
+      choices.concat((1...words.size).map { |i| [words.take(i).join(' '),words.drop(i).join(' ')] })
+    end
+    [86,80,74,68,62,56,50,44,38,34].each do |size|
+      fits = choices.select { |lines| lines.size <= 2 &&
+        lines.all? { |line| @canvas.advance(line,size) <= 904 } }
+      if !fits.empty?
+        lines = fits.min_by { |candidate| [candidate.size,candidate.map { |line| @canvas.advance(line,size) }.max] }
+        return [size,lines]
+      end
+    end
+    raise 'Caption does not fit: separate it into shorter timed cues (at most two lines)'
+  end
+
+  def draw_caption(caption)
+    size,lines = @caption_layouts[caption] ||= caption_layout(caption)
+    step = size * 1.08
+    # Keep the glyphs centered in the clear area between the tree and editor.
+    baseline = 1109 + size * 0.32 - (lines.length-1) * step / 2
+    lines.each_with_index do |line,i|
+      y = baseline + i*step
+      @canvas.text(line,541,y+3,size,0x381722,family: :title,align: :center,italic: true)
+      @canvas.text(line,540,y,size,IVORY,family: :title,align: :center,italic: true)
     end
   end
 end
