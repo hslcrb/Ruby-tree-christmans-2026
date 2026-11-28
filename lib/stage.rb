@@ -215,8 +215,8 @@ class Stage
     c.text('FESTIVE STUDIES  /  01',80,54,15,0xe17783)
     c.text('RUBY EDITION',1000,54,15,0xe17783,align: :right)
     c.text('AVA MAX  /  2020 SINGLE',540,119,16,0xf4adab,align: :center)
-    c.text('Christmas',540,231,92,0xffe9d8,align: :center,family: :title,italic: true)
-    c.text('Without You',540,310,80,0xffb0ab,align: :center,family: :title,italic: true)
+    c.ascii_text('Christmas',540,231,92,0xffe9d8)
+    c.ascii_text('Without You',540,310,80,0xffb0ab)
     c.text('RUBY + GLYPHS',85,358,13,0xb16d7d)
     c.text('ASCII / 3D',997,358,13,0xb16d7d,align: :right)
     c.text(label,90,1039,14,0xe5838b) unless @timed
@@ -251,8 +251,7 @@ class Stage
     baseline = 1109 + size * 0.32 - (lines.length-1) * step / 2
     lines.each_with_index do |line,i|
       y = baseline + i*step
-      @canvas.text(line,541,y+3,size,0x381722,family: :title,align: :center,italic: true)
-      @canvas.text(line,540,y,size,IVORY,family: :title,align: :center,italic: true)
+      @canvas.ascii_text(line,540,y.round,size,IVORY)
     end
   end
 end

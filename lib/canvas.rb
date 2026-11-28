@@ -14,6 +14,7 @@ module Native
   extern 'void cairo_destroy(void*)'
   extern 'void cairo_set_source_rgba(void*, double, double, double, double)'
   extern 'void cairo_paint(void*)'
+  extern 'void cairo_set_source_surface(void*, void*, double, double)'
   extern 'void cairo_rectangle(void*, double, double, double, double)'
   extern 'void cairo_fill(void*)'
   extern 'void cairo_clip(void*)'
@@ -39,6 +40,10 @@ end
 class Canvas
   WIDTH = 1080
   HEIGHT = 1920
+  CAPTION_RAMP = %w[. : + * # @].freeze
+  TILE_W = 960
+  TILE_H = 144
+  TILE_BASE = 108
   def initialize(mono, display)
     raise '64-bit Linux is required' unless Fiddle::SIZEOF_LONG == 8
     @surface = Native.cairo_image_surface_create(1, WIDTH, HEIGHT)
@@ -55,6 +60,7 @@ class Canvas
     @index = (' '..'~').to_h { |ch| [ch, Native.FT_Get_Char_Index(@fonts[:mono][0], ch.ord)] }
     raise 'The mono font must cover printable ASCII' if @index.value?(0)
     @texts = {}
+    @ascii_tiles = {}
   end
 
   def pointer_out
@@ -122,6 +128,56 @@ class Canvas
     Native.cairo_restore(@ctx)
   end
 
+  # The display face is only a mask. The cached tile contains mono ASCII glyphs.
+  def ascii_text(str, center_x, baseline, size, rgb)
+    tile = @ascii_tiles[[str,size,rgb]] ||= ascii_tile(str,size,rgb)
+    Native.cairo_save(@ctx)
+    Native.cairo_set_source_surface(@ctx, tile, center_x - TILE_W/2, baseline - TILE_BASE)
+    Native.cairo_paint(@ctx)
+    Native.cairo_restore(@ctx)
+  end
+
+  def ascii_tile(str,size,rgb)
+    previous = @ctx
+    mask = Native.cairo_image_surface_create(1,TILE_W,TILE_H)
+    mask_ctx = Native.cairo_create(mask)
+    @ctx = mask_ctx
+    fill(0x000000)
+    text(str,TILE_W/2,TILE_BASE,size,0xffffff,family: :title,align: :center,italic: true)
+    Native.cairo_surface_flush(mask)
+    bytes = Native.cairo_image_surface_get_data(mask)[0,TILE_W*TILE_H*4]
+    tile = Native.cairo_image_surface_create(0,TILE_W,TILE_H)
+    tile_ctx = Native.cairo_create(tile)
+    @ctx = tile_ctx
+    groups = {}
+    0.step(TILE_H-6,6) do |y|
+      10.step(TILE_W-15,5) do |x|
+        sum = 0
+        peak = 0
+        6.times do |dy|
+          5.times do |dx|
+            value = bytes.getbyte(((y+dy)*TILE_W+x+dx)*4)
+            sum += value
+            peak = value if value > peak
+          end
+        end
+        density = (sum.fdiv(30)*0.58 + peak*0.42)/255
+        next if density < 0.075
+        ch = CAPTION_RAMP[(density**0.65*(CAPTION_RAMP.size-1)).round]
+        stamp(groups,ch,x,y+5,9,rgb,0.54+density*0.46)
+      end
+    end
+    glyphs(groups)
+    ok = true
+    tile
+  ensure
+    @ctx = previous
+    Native.cairo_destroy(mask_ctx) if mask_ctx
+    Native.cairo_surface_destroy(mask) if mask
+    Native.cairo_destroy(tile_ctx) if tile_ctx
+    Native.cairo_surface_destroy(tile) if tile && !ok
+  end
+
   def stamp(groups, ch, x, y, size, rgb, alpha = 1.0)
     return if alpha <= 0.008 || x < 10 || x > WIDTH - 12 || y < 0 || y > 1215
     shade = (alpha.clamp(0.04, 1) * 16).round
@@ -150,6 +206,7 @@ class Canvas
   def close
     Native.cairo_destroy(@ctx)
     Native.cairo_surface_destroy(@surface)
+    @ascii_tiles.each_value { |tile| Native.cairo_surface_destroy(tile) }
     @fonts.each_value { |ft, face| Native.cairo_font_face_destroy(face); Native.FT_Done_Face(ft) }
     Native.FT_Done_FreeType(@ft)
   end

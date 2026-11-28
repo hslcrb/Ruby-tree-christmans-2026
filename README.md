@@ -67,3 +67,7 @@ Original v1.0.0 styling for reference:
 루비 트리 크리스마스 2026
 
 </details>
+
+## ASCII lettering
+
+The big song title and all 34 lyric captions are built from printable ASCII characters (`. : + * # @`). The renderer uses the installed Chosun Gulim only for the 5° oblique silhouette. The visible pixels are mono glyph stamps, not the font-outline bitmap. Timing and the 2:49 silent format are unchanged. The lower Ruby code view remains independent of the captions.

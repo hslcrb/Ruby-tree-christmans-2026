@@ -50,6 +50,10 @@ assert(before==after && before!=active,'timed text starts on frame 2 and clears 
 canvas.fill(0x140e17)
 stage.typeset(0.5,media_t: 2.0/30)
 assert(canvas.raw.byteslice(1046*1080*4,144*1080*4)==active,'song time is independent of artwork clock')
+assert(Canvas::CAPTION_RAMP.all? { |ch| ch.bytesize==1 && ch.ascii_only? }, 'strict ASCII ramp')
+tile = canvas.ascii_tile('A TEST CAPTION',80,0xffe5d5)
+assert(tile && Native.cairo_surface_status(tile).zero?, 'ASCII tile raster')
+Native.cairo_surface_destroy(tile)
 assert(stage.caption_layout("Short")[0] == 86, 'large text size')
 assert(stage.caption_layout("A very long display sentence for our test")[1].size == 2, 'two-line wrap')
 canvas.close
