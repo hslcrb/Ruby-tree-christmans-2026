@@ -1,0 +1,28 @@
+# Development log
+
+## A room waiting for someone
+
+The stage starts in wine-dark shadow. An ember wakes inside the tree; an amber ribbon comes around its front as the cone rotates. Presents lift small lids at the foot of the tree. The star and snow are brighter by the last refrain. The closing card leaves a single light on. The six uppercase cards are original editorial titles, not the song's lyrics.
+
+### Timing
+
+This edit uses the last chorus and tag rather than the first hook: the repeat gives the star and snow a second crest, and the ending leaves room for a calmer last shot. The [artist's 2020 official audio](https://www.youtube.com/watch?v=L1KEJzfsQEY) and [Warner Music Japan's discography](https://wmg.jp/ava-max/discography/23731) identify the recording. A [public crowdsourced timing reference](https://www.lyricdown.com/lrc/ava-max-ava-max-christmas-without-you-official-audio-15838453) suggests the final refrain begins near 02:03, repeats around 02:19, and has a final repeat around 02:37. I used those only as approximate structural guides; the timeline was not checked against a licensed recording, and no lyric was copied. Video 00:00 corresponds to song 02:02; the film ends at 02:44.
+
+| Video time | Approx. song clock | On-screen action | Ruby source cue |
+| --- | --- | --- | --- |
+| 00–04 s | 02:02–02:06 | Low light and a trace of snow | `winter_sky` |
+| 04–09 s | 02:06–02:11 | Embers become a three-dimensional tree | `ruby_tree` |
+| 09–16 s | 02:11–02:18 | Amber garland rotates through the foreground | `ribbon_turn` |
+| 16–24 s | 02:18–02:26 | The gifts open under a rising light | `unwrap_light` |
+| 24–33 s | 02:26–02:35 | Five-point star and bright radiating glyphs | `star_bloom` |
+| 33–42 s | 02:35–02:44 | Snow and small bursts give way to the last card | `final_snow` |
+
+### How it's drawn
+
+- **Stage.** Ruby seeds 3,950 branch samples, rotates them, projects them with perspective and gives front-facing glyphs stronger lighting. A red density ramp and shallow branch rings keep the silhouette dimensional rather than just stacking flat triangular rows. Gold lights and the helical ribbon use the same projection. Star outlines and box edges are sampled into printable character positions; no SVG or raster figure is placed behind the character art. The dimmer halo uses nearby sparse glyphs, not the reference engine's Gaussian bloom.
+- **Lettering.** Chosun Gulim is opened directly through FreeType. Titles shear about 5° around a horizontal baseline. A small offscreen mask for each original scene caption is sampled into 4-pixel cells; the mean plus a local peak keeps thin strokes visible. The mask itself never reaches the final frame. All visible caption points are rendered as printable glyphs. The original TTF matches the upstream redistribution notice hash and is not altered.
+- **Editor.** CRuby's AST supplies the exact method bounds of `lib/stage.rb`. Cue progress drives one active row. It is a source view, not a debugger trace. The code layout uses grayscale; no stage colors enter the editor. Lines are scaled to fit their fixed cell area rather than cut at the right edge.
+- **Encoding.** Ruby renders every frame; Cairo and FreeType rasterize glyphs, and FFmpeg only encodes and joins the picture. Equal render segments are written by independent Ruby processes to temporary MP4s, then concatenated without re-encoding. No audio stream is created.
+- **Warm-up.** A single still exposed that a very low caption opacity made cue transitions too dim; the caption now keeps a visible minimum and uses character cells rather than solid lettering. A 36-frame parallel smoke encode checked the RGB byte order, joining order, and frame count before the full export.
+
+Reference: [Code Tree Video Production Prompt](https://github.com/hslcrb/must-have-love-ascii/blob/main/docs/CODE-TREE-PROMPT.md).
