@@ -18,7 +18,7 @@ class Editor
     end
   end
 
-  def draw(t)
+  def draw(t, frame_number: (t*Score::FPS).round)
     c=@canvas
     a,b,name,label,_=Score.at(t)
     lo,hi=@blocks.fetch(name)
@@ -49,7 +49,7 @@ class Editor
     end
     c.rect(0,1857,1080,63,BAR)
     c.rect(64,1857,952,1,0x393939)
-    c.text(label+'  /  FRAME '+format('%04d',(t*30).round),70,1895,17,0xc5c5c5)
+    c.text(label+'  /  FRAME '+format('%04d',frame_number),70,1895,17,0xc5c5c5)
     c.text('SCENE CUE | NOT A DEBUG TRACE',1009,1895,17,GRAY,align: :right)
   end
 end

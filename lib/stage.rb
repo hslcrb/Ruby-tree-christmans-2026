@@ -160,9 +160,9 @@ class Stage
     end
   end
 
-  def draw(t)
+  def draw(t, media_t: t)
     draw_art(t)
-    typeset(t)
+    typeset(t, media_t: media_t)
   end
 
   def draw_art(t)
@@ -204,7 +204,7 @@ class Stage
     end
   end
 
-  def typeset(t)
+  def typeset(t, media_t: t)
     _,_,_,label,caption = Score.at(t)
     c=@canvas
     c.rect(64,76,952,1,0x603643)
@@ -220,7 +220,7 @@ class Stage
     c.text('RUBY + GLYPHS',85,358,13,0xb16d7d)
     c.text('ASCII / 3D',997,358,13,0xb16d7d,align: :right)
     c.text(label,90,1039,14,0xe5838b) unless @timed
-    caption = @timed.at((@song_start + t) * 1000 + 0.0000001) if @timed
+    caption = @timed.at((@song_start + media_t) * 1000 + 0.0000001) if @timed
     draw_caption(caption) if caption
   end
 

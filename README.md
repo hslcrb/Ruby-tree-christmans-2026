@@ -2,14 +2,14 @@
 
 ## Christmas Without You · Ruby Code Tree
 
-A silent, unofficial visual study for Ava Max's “Christmas Without You.” Deep burgundy branches, coral lights, an amber garland, and a snowburst sit above the actual Ruby functions that draw them. No song recording, synthesized audio, or lyric text is bundled.
+A silent, unofficial visual study for Ava Max's “Christmas Without You.” Deep burgundy branches, coral lights, an amber garland, and a snowburst sit above the actual Ruby functions that draw them. Neither video contains a song recording or synthesized audio. The full-song edit has on-screen captions.
 
 - **Watch:** [GitHub Releases](https://github.com/hslcrb/Ruby-tree-christmans-2026/releases)
 - **Code walkthrough:** [한국어 Ruby 코드 해설](docs/RUBY-CODE-EXPLAINED.md)
-- **Format:** 42 seconds · 1080 × 1920 · 30 fps · H.264 · video only.
+- **Format:** portrait 1080 × 1920 · 30 fps · H.264 · video only. The original edit is 42 seconds; the full-song edit is 2:49.
 - **Placement:** ASCII stage above (1215 px); grayscale code editor below (705 px).
 - **Type:** original Chosun Gulim for the title and captions; DejaVu Sans Mono for particles and code.
-- **Timing:** the original release is an editorial animation, not verified vocal synchronization. The updated renderer accepts a local timestamped caption file for the exact recording you use. No audio, lyric lookup, or original lyrics are included.
+- **Timing:** the original release is an editorial animation, not verified vocal synchronization. The updated renderer accepts a local timestamped caption file for the exact recording you use. The repository does not contain the audio or a lyrics text file. The full-song video uses the viewer-provided lyric text.
 
 ## Run
 
@@ -35,7 +35,20 @@ ruby main.rb --lyrics /path/to/local.srt --song-start 122.000 --still 1.25 --out
 ruby tests/timed_lyrics.rb
 ```
 
-Here `122.000` is an example of a first-frame recording position, not a verified vocal onset. The video remains 42 seconds and silent. SRT honors start and end times; LRC holds each caption until the next timestamp, and an empty timestamp clears it. For embedded LRC offsets, a positive millisecond value advances the captions. Time gaps remain blank. Captions switch at frame boundaries and appear in one or two large lines without any progressive underline or timeline bar. The bottom code panel continues to follow the animation scenes, not the supplied words.
+Here `122.000` is an example of a first-frame recording position, not a verified vocal onset. The default cut is 42 seconds and silent; set `--duration` to change the length without stretching the caption timestamps. SRT honors start and end times; LRC holds each caption until the next timestamp, and an empty timestamp clears it. For embedded LRC offsets, a positive millisecond value advances the captions. Time gaps remain blank. Captions switch at frame boundaries and appear in one or two large lines without any progressive underline or timeline bar. The bottom code panel continues to follow the animation scenes, not the supplied words.
+
+### Rebuild the 2:49 version
+
+The video starts at 00:00.000 of the [2020 official audio](https://www.youtube.com/watch?v=L1KEJzfsQEY). Use the supplied 34 plain-text lines in their original order:
+
+```sh
+mkdir -p output
+ruby scripts/prepare-ava-max-cues.rb /path/to/local-lyrics.txt > output/full.lrc
+ruby main.rb --lyrics output/full.lrc --song-start 0 --duration 169 \
+  --out output/ava-max-christmas-without-you-ruby-lyrics-1080p30-silent.mp4
+```
+
+The [numeric cue table](data/ava-max-2020-cue-times.json) uses the line starts for the 169-second single, not for alternate cuts. Artwork and editor cues scale to the full movie; captions keep the recording clock. Start this silent video and the separate matching recording together at 00:00. Exact playback sync can differ by audio version and player.
 
 ## Preview
 

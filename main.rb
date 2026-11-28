@@ -11,20 +11,24 @@ require 'etc'
 ROOT=File.expand_path(__dir__)
 FONT_DIR=File.join(ROOT,'fonts')
 o={out:File.join(ROOT,'output','christmas-without-you-ruby.mp4'),
-   font:'ChosunGu.TTF', jobs: [Etc.nprocessors,6].min}
+   font:'ChosunGu.TTF', duration: Score::LENGTH.to_i, jobs: [Etc.nprocessors,6].min}
 parser=OptionParser.new do |p|
   p.banner='Usage: ruby main.rb [--still SEC] [--out PATH] [--jobs N]'
   p.on('--out PATH') { |v| o[:out]=v }
   p.on('--still SEC',Float) { |v| o[:still]=v; o[:out]=File.join(ROOT,'output','still.png') if o[:out].end_with?('christmas-without-you-ruby.mp4') }
   p.on('--lyrics PATH', 'Local UTF-8 LRC or SRT on the recording clock') { |v| o[:lyrics]=v }
   p.on('--song-start SEC', Float, 'Recording timestamp of the first frame') { |v| o[:song_start]=v }
+  p.on('--duration SEC', Integer, 'Video duration in whole seconds (default 42)') { |v| o[:duration]=v }
   p.on('--font NAME') { |v| o[:font]=v }
   p.on('--list-fonts') { puts Dir.children(FONT_DIR).grep(/\.(ttf|otf|ttc)\z/i).sort; exit }
   p.on('--jobs N',Integer) { |v| o[:jobs]=v.clamp(1,12) }
-  p.on('--frames N',Integer) { |v| o[:frames]=v.clamp(1,Score::LENGTH.to_i*Score::FPS) }
+  p.on('--frames N',Integer) { |v| o[:frames]=v }
   p.on('--help') { puts p; exit }
 end
 parser.parse!
+abort 'Duration must be from 1 to 600 seconds' unless (1..600).cover?(o[:duration])
+max_frames = o[:duration] * Score::FPS
+abort 'Frame limit must be between 1 and the full video frame count' if o[:frames] && !(1..max_frames).cover?(o[:frames])
 if o[:lyrics] || o.key?(:song_start)
   abort 'Use --lyrics PATH and --song-start SEC together (seconds on the recording clock)' unless
     o[:lyrics] && o[:song_start]&.finite? && o[:song_start] >= 0
@@ -32,7 +36,7 @@ if o[:lyrics] || o.key?(:song_start)
     o[:timed] = TimedLyrics.load(o[:lyrics])
     first = o[:song_start] * 1000
     abort 'No caption overlaps this video window; check --song-start and the chosen recording' unless
-      o[:timed].intersects?(first, first + Score::LENGTH * 1000)
+      o[:timed].intersects?(first, first + o[:duration] * 1000)
   rescue ArgumentError, SystemCallError => e
     abort "Caption input: #{e.message}"
   end
@@ -50,16 +54,17 @@ def prepare(mono,font,timed,song_start)
   [c,stage,Editor.new(c,stage)]
 end
 
-def frame(c,stage,editor,t)
+def frame(c,stage,editor,t,duration)
+  animation_t = t * Score::LENGTH / duration
   c.fill(0x140e17)
-  stage.draw(t)
-  editor.draw(t)
+  stage.draw(animation_t, media_t: t)
+  editor.draw(animation_t, frame_number: (t * Score::FPS).round)
 end
 
 if o[:still]
-  abort 'Still position must be within the 42-second clip' unless (0...Score::LENGTH).cover?(o[:still])
+  abort 'Still position must be within the video' unless (0...o[:duration]).cover?(o[:still])
   c,stage,editor=prepare(mono,font,o[:timed],o[:song_start])
-  frame(c,stage,editor,o[:still])
+  frame(c,stage,editor,o[:still],o[:duration])
   c.png(o[:out])
   c.close
   puts o[:out]
@@ -67,8 +72,8 @@ if o[:still]
 end
 
 ffmpeg=ENV.fetch('FFMPEG','ffmpeg')
-count=o[:frames]||Score::LENGTH.to_i*Score::FPS
-groups=(0...count).each_slice((count.to_f/o[:jobs]).ceil).to_a
+count=o[:frames]||max_frames
+groups=(0...count).each_slice((count.fdiv(o[:jobs] * Score::FPS)).ceil * Score::FPS).to_a
 Dir.mktmpdir('code-tree-chunks') do |tmp|
   pids=groups.each_with_index.map do |indices,i|
     fork do
@@ -80,7 +85,7 @@ Dir.mktmpdir('code-tree-chunks') do |tmp|
         File.join(tmp,"part#{i}.mp4")]
       IO.popen(cmd,'wb') do |pipe|
         indices.each do |index|
-          frame(c,stage,editor,index.fdiv(Score::FPS))
+          frame(c,stage,editor,index.fdiv(Score::FPS),o[:duration])
           pipe.write(c.raw)
         end
       end
